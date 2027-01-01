@@ -895,6 +895,18 @@
         <div class="chips" id="createFeatures"></div>
       </div>
 
+      <div class="field">
+        <label class="field-label">App Icon (optional — auto-resized to 1024×1024 PNG &amp; committed to <code>assets/icon.png</code>)</label>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="createIconPreview" style="width:48px;height:48px;border-radius:12px;border:1px solid var(--border);background:#05070f;display:grid;place-items:center;overflow:hidden;font-size:11px;color:var(--text-faint);flex-shrink:0;">None</div>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            <span>Choose PNG</span>
+            <input type="file" id="createIconInput" accept="image/png,image/jpeg,image/webp" style="display:none;" />
+          </label>
+          <button class="btn btn-sm" type="button" id="clearCreateIconBtn" style="display:none;">Remove</button>
+        </div>
+      </div>
+
       <div class="btn-row">
         <button class="btn btn-primary flex-1" id="generateBtn">
           <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
@@ -949,6 +961,18 @@
       <div class="field">
         <label class="field-label">Enabled Android Features</label>
         <div class="chips" id="editFeatures"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">App Icon (optional — replaces <code>assets/icon.png</code> on next patch)</label>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="editIconPreview" style="width:48px;height:48px;border-radius:12px;border:1px solid var(--border);background:#05070f;display:grid;place-items:center;overflow:hidden;font-size:11px;color:var(--text-faint);flex-shrink:0;">None</div>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            <span>Choose PNG</span>
+            <input type="file" id="editIconInput" accept="image/png,image/jpeg,image/webp" style="display:none;" />
+          </label>
+          <button class="btn btn-sm" type="button" id="clearEditIconBtn" style="display:none;">Remove</button>
+        </div>
       </div>
 
       <div class="field">
@@ -1038,12 +1062,25 @@
 
     <div class="field">
       <label class="field-label" for="aiModel">Model ID</label>
-      <input type="text" id="aiModel" placeholder="gemini-2.5-flash" />
+      <input type="text" id="aiModel" placeholder="gemini-helium" />
     </div>
 
     <div class="field">
-      <label class="field-label" for="aiApiKey">AI API Key</label>
-      <input type="password" id="aiApiKey" placeholder="Paste API key..." autocomplete="off" />
+      <label class="field-label" for="aiApiKey">AI API Key (auto-filled by OpenRouter sign-in, or paste Gemini key)</label>
+      <input type="password" id="aiApiKey" placeholder="Paste API key or sign in below..." autocomplete="off" />
+    </div>
+
+    <div class="field" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary flex-1" type="button" id="openRouterLoginBtn">Sign in with OpenRouter</button>
+      <button class="btn btn-sm" type="button" id="toggleCodePasteBtn">Have a code?</button>
+    </div>
+
+    <div class="field" id="orCodeBox" style="display:none;">
+      <label class="field-label" for="orCodeInput">Paste OpenRouter callback code (if browser didn't auto-return)</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="orCodeInput" placeholder="code=..." />
+        <button class="btn btn-sm" type="button" id="exchangeOrCodeBtn">Link</button>
+      </div>
     </div>
 
     <div class="grid-2">
@@ -1361,6 +1398,14 @@
       '                  t = t.replace("</manifest>", f"    <uses-permission android:name=\\"{perm}\\" />\\n</manifest>")',
       '          p.write_text(t)',
       '          PYEOF',
+      '      - name: Apply app icon (if assets/icon.png present)',
+      '        run: |',
+      '          if [ -f assets/icon.png ]; then',
+      '            npm i -D @capacitor/assets',
+      "            npx capacitor-assets generate --android --iconBackgroundColor '#05070f' --iconBackgroundColorDark '#05070f' || echo '::warning::capacitor-assets failed - keeping default icon'",
+      '          else',
+      '            echo "No assets/icon.png - keeping default icon"',
+      '          fi',
       '      - name: Build debug APK',
       '        run: cd android && ./gradlew assembleDebug',
       '      - name: Publish direct APK release',
@@ -1373,21 +1418,23 @@
       '          gh release create "$TAG" "$APK_OUT" --target "${{ github.sha }}" --title "$TAG" --notes "Built automatically by App Forge (branch: ${{ github.ref_name }})" || gh release upload "$TAG" "$APK_OUT" --clobber'
     ].join('\n') + '\n';
   }
-  function buildFiles(name,pkg,feats,html){
-    return [
+  function buildFiles(name,pkg,feats,html,iconB64){
+    const files = [
       {path:'www/index.html',content:html},
       {path:'AndroidManifest.xml',content:generateManifestXml(pkg,feats)},
       {path:'capacitor.config.json',content:generateCapacitorConfig(name,pkg)},
       {path:'.github/workflows/build-apk.yml',content:generateWorkflowYaml(slugify(name))},
-      {path:'app-forge.json',content:JSON.stringify({name,packageId:pkg,features:feats,branch:projectBranch(name)},null,2)}
+      {path:'app-forge.json',content:JSON.stringify({name,packageId:pkg,features:feats,branch:projectBranch(name),hasIcon:Boolean(iconB64)},null,2)}
     ];
+    if (iconB64) files.push({path:'assets/icon.png',content:iconB64,encoding:'base64'});
+    return files;
   }
 
   // Initial state
   const state = {
     settings: safeLoad(STORAGE_KEYS.settings, {
       aiProvider: 'gemini',
-      aiModel: 'gemini-2.5-flash',
+      aiModel: 'gemini-helium',
       aiApiKey: '',
       ghOwner: '',
       ghRepo: 'capacitor-template',
@@ -1400,6 +1447,8 @@
     currentHtml: '',
     createFeatures: new Set(['vibrate']),
     editFeatures: new Set(),
+    createIconB64: '',
+    editIconB64: '',
     buildFilter: 'all'
   };
 
@@ -1547,11 +1596,54 @@
     syncEditFeatures();
   }
 
+  function renderIconPreview(previewId, clearBtnId, b64) {
+    const box = document.getElementById(previewId);
+    const clr = document.getElementById(clearBtnId);
+    if (!box || !clr) return;
+    if (b64) {
+      box.innerHTML = `<img src="data:image/png;base64,${b64}" alt="App icon" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
+      clr.style.display = 'inline-flex';
+    } else {
+      box.textContent = 'None';
+      clr.style.display = 'none';
+    }
+  }
+
+  function fileToIconBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image file'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file'));
+        img.onload = () => {
+          const size = 1024;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#05070f';
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          const dataUrl = canvas.toDataURL('image/png');
+          resolve(dataUrl.replace(/^data:image\/png;base64,/, ''));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function syncEditFeatures() {
     const id = document.getElementById('editProjectSelect').value;
     const proj = state.projects.find(p => p.id === id);
     state.editFeatures = new Set(proj ? proj.features : []);
+    state.editIconB64 = proj?.iconBase64 || '';
     renderFeatureChips('editFeatures', state.editFeatures);
+    renderIconPreview('editIconPreview', 'clearEditIconBtn', state.editIconB64);
   }
 
   function renderBuilds() {
@@ -1608,7 +1700,7 @@
   async function callAiForHtml({ systemPrompt, userPrompt }) {
     const key = state.settings.aiApiKey.trim();
     const provider = state.settings.aiProvider;
-    const model = (state.settings.aiModel || '').trim() || (provider === 'gemini' ? 'gemini-2.5-flash' : 'google/gemini-2.5-flash');
+    const model = (state.settings.aiModel || '').trim() || (provider === 'gemini' ? 'gemini-helium' : 'openrouter/free');
 
     if (provider === 'gemini') {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -1695,12 +1787,21 @@
     const commitData = await commitRes.json();
     const baseTreeSha = commitData.tree.sha;
 
-    const treeItems = files.map(f => ({
-      path: f.path,
-      mode: '100644',
-      type: 'blob',
-      content: f.content
-    }));
+    const treeItems = [];
+    for (const f of files) {
+      if (f.encoding === 'base64') {
+        const blobRes = await fetch(`${base}/git/blobs`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ content: f.content, encoding: 'base64' })
+        });
+        if (!blobRes.ok) throw new Error(`GitHub binary blob upload failed for ${f.path} (${blobRes.status})`);
+        const blobData = await blobRes.json();
+        treeItems.push({ path: f.path, mode: '100644', type: 'blob', sha: blobData.sha });
+      } else {
+        treeItems.push({ path: f.path, mode: '100644', type: 'blob', content: f.content });
+      }
+    }
 
     const treeRes = await fetch(`${base}/git/trees`, {
       method: 'POST',
@@ -1834,7 +1935,7 @@
       const hasKey = Boolean(state.settings.aiApiKey.trim());
       const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       if (hasKey) {
-        setGenStatus(`Calling ${state.settings.aiProvider} (${state.settings.aiModel || 'gemini-2.5-flash'})...`, 'warn');
+        setGenStatus(`Calling ${state.settings.aiProvider} (${state.settings.aiModel || 'gemini-helium'})...`, 'warn');
         const raw = await callAiForHtml({
           systemPrompt: 'You output ONLY one complete, self-contained HTML5 document (inline CSS and inline JS, no external CDNs, mobile-first dark UI). Return raw HTML only.',
           userPrompt: `App name: ${name}\nRequested Android features: ${feats.join(', ') || 'none'}\nIdea: ${promptText}`
@@ -1879,12 +1980,13 @@
       repo: slugify(name),
       features: feats,
       html: state.currentHtml,
+      iconBase64: state.createIconB64 || '',
       updatedAt: now
     };
     state.projects.unshift(project);
     safeSave(STORAGE_KEYS.projects, state.projects);
     renderEditSelect();
-    const files = buildFiles(name, pkg, feats, state.currentHtml);
+    const files = buildFiles(name, pkg, feats, state.currentHtml, state.createIconB64);
 
     let status = 'building';
     let apkUrl = '';
@@ -1940,7 +2042,9 @@
     document.getElementById('newAppName').value = proj.name;
     document.getElementById('newPackageId').value = proj.packageId;
     state.createFeatures = new Set(proj.features);
+    state.createIconB64 = proj.iconBase64 || '';
     renderFeatureChips('createFeatures', state.createFeatures);
+    renderIconPreview('createIconPreview', 'clearCreateIconBtn', state.createIconB64);
     renderPreview(proj.html, proj.name);
     switchTab('create');
   });
@@ -1976,11 +2080,12 @@
         patchedHtml = proj.html.replace('</body>', `${stamp}\n</body>`);
       }
 
-      const files = buildFiles(proj.name, proj.packageId, nextFeats, patchedHtml);
+      const files = buildFiles(proj.name, proj.packageId, nextFeats, patchedHtml, state.editIconB64);
 
       const pushRes = await commitFilesToGitHub(files, `Patch ${proj.name}: ${req.slice(0, 50)}`, projectBranch(proj.name));
       proj.features = nextFeats;
       proj.html = patchedHtml;
+      proj.iconBase64 = state.editIconB64 || '';
       const now = new Date().toLocaleString([], { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
       proj.updatedAt = now;
       safeSave(STORAGE_KEYS.projects, state.projects);
@@ -2171,7 +2276,7 @@
             userPrompt: `Build error:\n${b.errorLog || 'unknown'}\n\nAndroidManifest.xml:\n${generateManifestXml(proj.packageId, proj.features)}\n\ncapacitor.config.json:\n${generateCapacitorConfig(proj.name, proj.packageId)}\n\nCurrent HTML:\n${proj.html}`
           });
           const fixed = extractHtmlBlock(raw);
-          const res = await commitFilesToGitHub(buildFiles(proj.name, proj.packageId, proj.features, fixed),
+          const res = await commitFilesToGitHub(buildFiles(proj.name, proj.packageId, proj.features, fixed, proj.iconBase64 || ''),
             `Auto-fix ${proj.name} ${b.version}`, projectBranch(proj.name));
           proj.html = fixed; b.errorLog = ''; b.apkUrl = res.actionsUrl || b.apkUrl;
           b.note = 'Auto-fix committed — tap Refresh Status for the real result';
@@ -2211,7 +2316,7 @@
   document.getElementById('saveSettingsBtn').addEventListener('click', () => {
     state.settings = {
       aiProvider: document.getElementById('aiProvider').value,
-      aiModel: document.getElementById('aiModel').value.trim() || 'gemini-2.5-flash',
+      aiModel: document.getElementById('aiModel').value.trim() || 'gemini-helium',
       aiApiKey: document.getElementById('aiApiKey').value.trim(),
       ghOwner: document.getElementById('ghOwner').value.trim(),
       ghRepo: document.getElementById('ghRepo').value.trim() || 'capacitor-template',
@@ -2227,7 +2332,7 @@
   document.getElementById('clearSettingsBtn').addEventListener('click', () => {
     state.settings = {
       aiProvider: 'gemini',
-      aiModel: 'gemini-2.5-flash',
+      aiModel: 'gemini-helium',
       aiApiKey: '',
       ghOwner: '',
       ghRepo: 'capacitor-template',
@@ -2238,6 +2343,139 @@
     updateConnectionStatus();
     closeSettings();
     toast('Keys cleared — switched to Demo Mode', 'ok');
+  });
+
+  // OpenRouter OAuth PKCE (auto-fetch API key with zero copy-paste)
+  const OR_VERIFIER_KEY = 'appforge_or_pkce_verifier';
+  function b64url(buf) {
+    return btoa(String.fromCharCode(...new Uint8Array(buf)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function getOAuthCallbackUrl() {
+    const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || (location.hostname === 'localhost' && !location.port));
+    return isCapacitor ? 'appforge://oauth' : (location.origin + location.pathname);
+  }
+  async function startOpenRouterOAuth() {
+    try {
+      const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      const challenge = b64url(digest);
+      try { sessionStorage.setItem(OR_VERIFIER_KEY, verifier); } catch {}
+      safeSave(OR_VERIFIER_KEY, verifier);
+      const cb = getOAuthCallbackUrl();
+      const authUrl = `https://openrouter.ai/auth?callback_url=${encodeURIComponent(cb)}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256`;
+      toast('Opening OpenRouter sign-in...', 'info');
+      window.location.href = authUrl;
+    } catch (err) {
+      toast(`OAuth start failed: ${err.message}`, 'err');
+    }
+  }
+  async function exchangeOpenRouterCode(rawCode) {
+    const code = (rawCode || '').replace(/^.*code=/, '').split('&')[0].trim();
+    let verifier = '';
+    try { verifier = sessionStorage.getItem(OR_VERIFIER_KEY) || ''; } catch {}
+    if (!verifier) verifier = safeLoad(OR_VERIFIER_KEY, '');
+    if (!code || !verifier) {
+      if (rawCode) toast('Missing PKCE verifier — tap Sign in with OpenRouter again', 'err');
+      return false;
+    }
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/auth/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data?.key) throw new Error('No key returned by OpenRouter');
+      state.settings.aiProvider = 'openrouter';
+      if (!state.settings.aiModel || state.settings.aiModel === 'gemini-helium' || state.settings.aiModel === 'gemini-2.5-flash') {
+        state.settings.aiModel = 'openrouter/free';
+      }
+      state.settings.aiApiKey = data.key;
+      safeSave(STORAGE_KEYS.settings, state.settings);
+      try { sessionStorage.removeItem(OR_VERIFIER_KEY); } catch {}
+      safeSave(OR_VERIFIER_KEY, '');
+      updateConnectionStatus();
+      document.getElementById('aiProvider').value = state.settings.aiProvider;
+      document.getElementById('aiModel').value = state.settings.aiModel;
+      document.getElementById('aiApiKey').value = state.settings.aiApiKey;
+      document.getElementById('orCodeBox').style.display = 'none';
+      document.getElementById('orCodeInput').value = '';
+      if (location.search.includes('code=')) history.replaceState({}, '', location.pathname);
+      addLog('OpenRouter connected via OAuth — API key saved locally.', 'ok');
+      toast('OpenRouter connected! Ready to build.', 'ok');
+      return true;
+    } catch (err) {
+      toast(`OpenRouter link failed: ${err.message}`, 'err');
+      addLog(`OpenRouter OAuth exchange failed: ${err.message}`, 'err');
+      return false;
+    }
+  }
+
+  document.getElementById('openRouterLoginBtn').addEventListener('click', startOpenRouterOAuth);
+  document.getElementById('toggleCodePasteBtn').addEventListener('click', () => {
+    const box = document.getElementById('orCodeBox');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  });
+  document.getElementById('exchangeOrCodeBtn').addEventListener('click', () => {
+    exchangeOpenRouterCode(document.getElementById('orCodeInput').value);
+  });
+  document.getElementById('aiProvider').addEventListener('change', (e) => {
+    const modelEl = document.getElementById('aiModel');
+    if (e.target.value === 'openrouter' && (!modelEl.value.trim() || modelEl.value.startsWith('gemini-'))) {
+      modelEl.value = 'openrouter/free';
+    } else if (e.target.value === 'gemini' && (!modelEl.value.trim() || modelEl.value.startsWith('openrouter/'))) {
+      modelEl.value = 'gemini-helium';
+    }
+  });
+
+  // Handle OAuth redirect on web or Capacitor deep link (appforge://oauth?code=...)
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode) exchangeOpenRouterCode(urlCode);
+  if (window.Capacitor?.Plugins?.App?.addListener) {
+    window.Capacitor.Plugins.App.addListener('appUrlOpen', ({ url }) => {
+      try {
+        const u = new URL(url);
+        const c = u.searchParams.get('code');
+        if (c) exchangeOpenRouterCode(c);
+      } catch {}
+    });
+  }
+
+  // App Icon pickers (auto-resize to 1024x1024 PNG on #05070f)
+  document.getElementById('createIconInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      state.createIconB64 = await fileToIconBase64(file);
+      renderIconPreview('createIconPreview', 'clearCreateIconBtn', state.createIconB64);
+      toast('Icon ready (1024×1024 PNG)', 'ok');
+    } catch (err) {
+      toast(err.message, 'err');
+    }
+    e.target.value = '';
+  });
+  document.getElementById('clearCreateIconBtn').addEventListener('click', () => {
+    state.createIconB64 = '';
+    renderIconPreview('createIconPreview', 'clearCreateIconBtn', '');
+  });
+
+  document.getElementById('editIconInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      state.editIconB64 = await fileToIconBase64(file);
+      renderIconPreview('editIconPreview', 'clearEditIconBtn', state.editIconB64);
+      toast('Icon updated (1024×1024 PNG) — tap Patch & Rebuild APK to push', 'ok');
+    } catch (err) {
+      toast(err.message, 'err');
+    }
+    e.target.value = '';
+  });
+  document.getElementById('clearEditIconBtn').addEventListener('click', () => {
+    state.editIconB64 = '';
+    renderIconPreview('editIconPreview', 'clearEditIconBtn', '');
   });
 
   // Init
