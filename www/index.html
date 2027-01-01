@@ -1,0 +1,2253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>App Forge — Idea to APK Builder</title>
+<style>
+  :root {
+    --bg: #05070f;
+    --surface: rgba(15,23,42,.55);
+    --surface-2: rgba(2,6,23,.42);
+    --surface-3: rgba(30,41,59,.85);
+    --border: rgba(148,163,184,.28);
+    --text: #eef2ff;
+    --text-dim: #9aa6c1;
+    --text-faint: #667391;
+    --accent: #38bdf8;
+    --accent-2: #e879f9;
+    --accent-glow: rgba(79, 140, 255, 0.28);
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.14);
+    --radius: 24px;
+    --radius-sm: 18px;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(79, 140, 255, 0.13), transparent 42%),
+      radial-gradient(circle at 88% 8%, rgba(34, 211, 238, 0.09), transparent 36%);
+  }
+
+  .app-shell {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 14px 96px;
+  }
+
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 2px;
+    background: rgba(11, 14, 20, 0.86);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(39, 49, 71, 0.6);
+    margin-bottom: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 6px 18px var(--accent-glow);
+  }
+
+  .brand-icon svg {
+    width: 20px;
+    height: 20px;
+    stroke: #08101f;
+    stroke-width: 2.3;
+    fill: none;
+  }
+
+  .brand-text h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .brand-text p {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+
+  .status-dot.online {
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+  }
+
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-3);
+    border-color: #3a4866;
+  }
+
+  .icon-btn:active {
+    transform: scale(0.95);
+  }
+
+  .icon-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+  }
+
+  /* Tab bar */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 16px;
+  }
+
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 8px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+
+  .tab-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 2.1;
+    fill: none;
+    flex-shrink: 0;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(79, 140, 255, 0.22), rgba(34, 211, 238, 0.14));
+    color: #fff;
+    border: 1px solid rgba(79, 140, 255, 0.45);
+    box-shadow: 0 2px 10px rgba(79, 140, 255, 0.18);
+  }
+
+  .tab-btn .badge {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    color: var(--text-dim);
+  }
+
+  .tab-btn.active .badge {
+    background: rgba(79, 140, 255, 0.35);
+    color: #fff;
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadeUp 0.18s ease;
+  }
+
+  .tab-panel.active {
+    display: block;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .card-sub {
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  /* Forms */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  @media (max-width: 600px) {
+    .grid-2 {
+      grid-template-columns: 1fr;
+    }
+    .status-pill .label-long {
+      display: none;
+    }
+  }
+
+  label.field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  select,
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    padding: 11px 12px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.18);
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 98px;
+    line-height: 1.45;
+  }
+
+  .field {
+    margin-bottom: 12px;
+  }
+
+  /* Feature toggles */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .chip-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+  }
+
+  .chip-toggle input {
+    display: none;
+  }
+
+  .chip-toggle.on {
+    background: rgba(34, 211, 238, 0.14);
+    border-color: rgba(34, 211, 238, 0.55);
+    color: #cffafe;
+  }
+
+  .chip-toggle .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-faint);
+  }
+
+  .chip-toggle.on .dot {
+    background: var(--accent-2);
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 11px 15px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13.5px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--surface-3);
+    border-color: #3c4a6b;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 2.1;
+    fill: none;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #2563eb);
+    border-color: rgba(120, 170, 255, 0.5);
+    color: #fff;
+    box-shadow: 0 6px 18px var(--accent-glow);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #5d96ff, #3b82f6);
+  }
+
+  .btn-apk {
+    background: linear-gradient(135deg, #16a34a, #0ea5e9);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #fff;
+  }
+
+  .btn-danger {
+    background: var(--red-bg);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+  }
+
+  .btn-sm {
+    padding: 7px 11px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+
+  .flex-1 {
+    flex: 1;
+    min-width: 140px;
+  }
+
+  /* Quick starter prompts */
+  .starter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .starter-pill {
+    font-size: 11.5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: var(--font);
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .starter-pill:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  /* Preview & Code pane */
+  .segmented {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+
+  .segmented button {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .segmented button.active {
+    background: var(--surface-3);
+    color: #fff;
+  }
+
+  .preview-frame-wrap {
+    width: 100%;
+    height: 410px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #0f1420;
+  }
+
+  .preview-frame-wrap iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #ffffff;
+  }
+
+  .code-view {
+    display: none;
+    width: 100%;
+    height: 410px;
+    background: #080b10;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    color: #c7d2fe;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.48;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+  }
+
+  /* Inline toggle switch */
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+
+  .switch-row .s-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .switch-row .s-sub {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--surface-3);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s;
+  }
+
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.18s;
+  }
+
+  .switch input:checked + .slider {
+    background: var(--accent);
+  }
+
+  .switch input:checked + .slider::before {
+    transform: translateX(20px);
+  }
+
+  /* Patch log */
+  .log-box {
+    background: #080b10;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    max-height: 190px;
+    overflow-y: auto;
+    line-height: 1.5;
+  }
+
+  .log-box .ok { color: #86efac; }
+  .log-box .warn { color: #fcd34d; }
+  .log-box .err { color: #fca5a5; }
+  .log-box .info { color: #93c5fd; }
+
+  /* Build list */
+  .build-item {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    margin-bottom: 10px;
+  }
+
+  .build-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .build-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .build-meta {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  .state-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .state-ready { background: var(--green-bg); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+  .state-building { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+  .state-failed { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .state-queued { background: rgba(79, 140, 255, 0.16); color: #bfdbfe; border: 1px solid rgba(79, 140, 255, 0.35); }
+
+  .error-snippet {
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.28);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #fecaca;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .build-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .filter-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(4, 6, 10, 0.78);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+
+  .hint-box {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+    width: min(92vw, 420px);
+  }
+
+  .toast {
+    background: #1f283b;
+    color: #fff;
+    border: 1px solid #394867;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 550;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    text-align: center;
+    animation: fadeUp 0.18s ease;
+  }
+
+  .toast.ok { border-color: rgba(34, 197, 94, 0.55); }
+  .toast.err { border-color: rgba(239, 68, 68, 0.55); }
+
+  .empty-state {
+    text-align: center;
+    padding: 28px 14px;
+    color: var(--text-dim);
+    font-size: 13.5px;
+  }
+
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* EarTune skin */
+  body{background:#05070f;background-image:radial-gradient(120% 90% at 50% 0%,rgba(34,211,238,.16),transparent 55%),radial-gradient(100% 80% at 90% 10%,rgba(232,121,249,.12),transparent 50%)}
+  header{background:rgba(5,8,18,.72)!important;border-bottom:1px solid rgba(148,163,184,.18)}
+  .card,.panel,.build-card{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(15,23,42,.55))!important;border:1px solid rgba(148,163,184,.22)!important;border-radius:24px!important}
+  .tabs{border-radius:20px!important;background:rgba(12,18,32,.78)!important}
+  .build-item{border-radius:18px!important}
+  .modal{background:rgba(10,15,29,.95)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(148,163,184,.32)!important;border-radius:24px!important}
+  button,.btn{border-radius:9999px!important}
+  .btn-primary,#generateBtn,#patchBuildBtn{background:linear-gradient(120deg,#22d3ee,#38bdf8 38%,#818cf8 72%,#e879f9)!important;color:#fff!important;border:none!important;font-weight:800}
+  .btn-apk,#queueBuildFromCreateBtn{background:linear-gradient(120deg,#10b981,#06b6d4 55%,#3b82f6)!important;color:#fff!important;border:none!important;font-weight:800}
+  input,select,textarea{background:rgba(2,6,23,.66)!important;border:1px solid rgba(148,163,184,.35)!important;border-radius:18px!important;color:#f8fafc!important}
+  .chip-toggle{border-radius:9999px!important}
+  .chip-toggle.on{background:linear-gradient(120deg,rgba(34,211,238,.30),rgba(129,140,248,.30),rgba(232,121,249,.24))!important;border-color:rgba(56,189,248,.6)!important}
+  h1,.brand-name{background:linear-gradient(90deg,#67e8f9,#a5b4fc,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div class="brand-text">
+        <h1>App Forge</h1>
+        <p>Idea → Live Preview → Patch → APK</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="status-pill" id="connPill" title="API and GitHub connection status">
+        <span class="status-dot" id="connDot"></span>
+        <span id="connLabel">Demo Mode</span>
+      </div>
+      <button class="icon-btn" id="openSettingsBtn" aria-label="Settings" title="API Keys & GitHub Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 3-Tab Navigation -->
+  <nav class="tabs" aria-label="Main workspace">
+    <button class="tab-btn active" data-tab="create">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Create</span>
+    </button>
+    <button class="tab-btn" data-tab="edit">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span>Edit</span>
+    </button>
+    <button class="tab-btn" data-tab="builds">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Builds</span>
+      <span class="badge" id="buildsBadge">0</span>
+    </button>
+  </nav>
+
+  <!-- TAB 1: CREATE -->
+  <section class="tab-panel active" id="panel-create">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">New App Idea</h2>
+          <p class="card-sub">Describe what you want to build, pick native toggles, and preview it live.</p>
+        </div>
+      </div>
+
+      <div class="starter-row">
+        <button class="starter-pill" data-starter="score">Scorekeeper</button>
+        <button class="starter-pill" data-starter="timer">Workout Timer</button>
+        <button class="starter-pill" data-starter="battery">Battery Cell Calc</button>
+        <button class="starter-pill" data-starter="notes">Quick Notes</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field-label" for="newAppName">App Name</label>
+          <input type="text" id="newAppName" placeholder="e.g., Pocket Scoreboard" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="newPackageId">Android Package ID</label>
+          <input type="text" id="newPackageId" placeholder="com.appforge.scoreboard" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="ideaPrompt">Your Thought / Prompt</label>
+        <textarea id="ideaPrompt" placeholder="Describe screens, buttons, rules, colors, or math. Example: Make a dark-mode Farkle scorekeeper for two players with +50/+100/+500 quick buttons, turn total, undo, and a 10,000 win banner."></textarea>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Pre-Wired Android Feature Toggles</label>
+        <div class="chips" id="createFeatures"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary flex-1" id="generateBtn">
+          <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>Generate Preview</span>
+        </button>
+        <button class="btn btn-apk" id="queueBuildFromCreateBtn">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Build APK</span>
+        </button>
+      </div>
+      <div id="genStatus" class="hint-box" style="margin-top:10px;margin-bottom:0;display:none;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="previewTitle">Live Preview</h2>
+          <p class="card-sub">Self-contained HTML/CSS/JS running locally inside the preview frame.</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <div class="segmented">
+            <button class="active" id="viewPreviewBtn">Preview</button>
+            <button id="viewCodeBtn">Code</button>
+          </div>
+          <button class="btn btn-sm" id="copyHtmlBtn">Copy</button>
+          <button class="btn btn-sm" id="downloadHtmlBtn">Export HTML</button>
+        </div>
+      </div>
+
+      <div class="preview-frame-wrap" id="previewWrap">
+        <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-modals" title="Generated app preview"></iframe>
+      </div>
+      <pre class="code-view" id="codeView"></pre>
+    </div>
+  </section>
+
+  <!-- TAB 2: EDIT -->
+  <section class="tab-panel" id="panel-edit">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Edit / Patch Existing Build</h2>
+          <p class="card-sub">Pick a project, toggle native permissions, describe the change, and patch without opening GitHub.</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="editProjectSelect">Target Build / Repo</label>
+        <select id="editProjectSelect"></select>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Enabled Android Features</label>
+        <div class="chips" id="editFeatures"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="patchPrompt">Feature Update or Bug Fix</label>
+        <textarea id="patchPrompt" placeholder="Example: Add a Single Player vs Computer mode, keep the existing layout and controls unchanged, and add a reset button that clears scores cleanly."></textarea>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div class="s-title">Auto-fix on Gradle build failure</div>
+          <div class="s-sub">Pulls error logs, asks AI for a targeted fix, and retries up to 3 times.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="autoFixToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary flex-1" id="patchBuildBtn">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Patch & Rebuild APK</span>
+        </button>
+        <button class="btn" id="openProjectPreviewBtn">View in Create</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Patch & Commit Log</h2>
+          <p class="card-sub">Shows which files changed (<code>www/index.html</code>, <code>AndroidManifest.xml</code>, native config).</p>
+        </div>
+        <button class="btn btn-sm" id="clearLogBtn">Clear</button>
+      </div>
+      <div class="log-box" id="patchLog"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: BUILDS -->
+  <section class="tab-panel" id="panel-builds">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">APK Builds & History</h2>
+          <p class="card-sub">Download passing APKs, inspect Gradle errors, or revert to an older working build.</p>
+        </div>
+        <button class="btn btn-sm" id="refreshBuildsBtn">Refresh Status</button>
+      </div>
+
+      <div class="filter-bar" id="buildFilters">
+        <button class="starter-pill" data-filter="all" style="border-color: var(--accent); color: #fff;">All</button>
+        <button class="starter-pill" data-filter="ready">Ready</button>
+        <button class="starter-pill" data-filter="building">Building</button>
+        <button class="starter-pill" data-filter="failed">Failed</button>
+      </div>
+
+      <div id="buildList"></div>
+    </div>
+  </section>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+  <div class="modal">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="settingsHeading">Keys & GitHub Connection</h2>
+        <p class="card-sub">Stored only on this device in local storage (plain text). For a fine-grained GitHub token, grant <strong>Contents</strong>, <strong>Actions</strong>, and <strong>Workflows</strong> (Read &amp; write) on your target repo.</p>
+      </div>
+      <button class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="hint-box">
+      Leave these blank to run in <strong>Demo Mode</strong> (local live preview + simulated APK queue). Add your own Gemini/OpenRouter key and GitHub PAT to hit real AI generation, atomic multi-file commits, and GitHub Actions APK builds.
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="aiProvider">AI Provider</label>
+      <select id="aiProvider">
+        <option value="gemini">Google Gemini API</option>
+        <option value="openrouter">OpenRouter (Multi-model)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="aiModel">Model ID</label>
+      <input type="text" id="aiModel" placeholder="gemini-2.5-flash" />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="aiApiKey">AI API Key</label>
+      <input type="password" id="aiApiKey" placeholder="Paste API key..." autocomplete="off" />
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label class="field-label" for="ghOwner">GitHub Username / Owner</label>
+        <input type="text" id="ghOwner" placeholder="your-github-user" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="ghRepo">Template / Target Repo</label>
+        <input type="text" id="ghRepo" placeholder="capacitor-template" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="ghToken">GitHub Personal Access Token</label>
+      <input type="password" id="ghToken" placeholder="ghp_... (repo + workflow scopes)" autocomplete="off" />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="ghBranch">Target Branch</label>
+      <input type="text" id="ghBranch" placeholder="main" />
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary flex-1" id="saveSettingsBtn">Save Settings</button>
+      <button class="btn btn-danger" id="clearSettingsBtn">Clear Keys</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    settings: 'appforge_settings_v1',
+    projects: 'appforge_projects_v1',
+    builds: 'appforge_builds_v1',
+    logs: 'appforge_logs_v1'
+  };
+
+  const NATIVE_FEATURES = [
+    { id: 'internet', label: 'Internet', perm: 'android.permission.INTERNET' },
+    { id: 'mic', label: 'Microphone', perm: 'android.permission.RECORD_AUDIO' },
+    { id: 'audio_settings', label: 'Audio Routing', perm: 'android.permission.MODIFY_AUDIO_SETTINGS' },
+    { id: 'camera', label: 'Camera', perm: 'android.permission.CAMERA' },
+    { id: 'foreground', label: 'Foreground Service', perm: 'android.permission.FOREGROUND_SERVICE' },
+    { id: 'wakelock', label: 'Keep Screen On', perm: 'android.permission.WAKE_LOCK' },
+    { id: 'vibrate', label: 'Haptics', perm: 'android.permission.VIBRATE' },
+    { id: 'notifications', label: 'Notifications', perm: 'android.permission.POST_NOTIFICATIONS' }
+  ];
+
+  const STARTER_IDEAS = {
+    score: {
+      name: 'Pocket Scoreboard',
+      pkg: 'com.appforge.scoreboard',
+      prompt: 'Build a dark-mode two-player scorekeeper with +50, +100, +500 quick score buttons, turn bank total, undo last move, and a clear 10,000 win banner.',
+      features: ['vibrate', 'wakelock']
+    },
+    timer: {
+      name: 'Interval Timer',
+      pkg: 'com.appforge.intervaltimer',
+      prompt: 'Make a simple workout interval timer with customizable work/rest seconds, round counter, big Start/Pause/Reset controls, and audio beep cues.',
+      features: ['wakelock', 'vibrate', 'notifications']
+    },
+    battery: {
+      name: 'Battery Cell Calc',
+      pkg: 'com.appforge.cellcalc',
+      prompt: 'Create a 18650/LiPo battery pack calculator: enter series (S), parallel (P), cell mAh, and nominal voltage to compute total Wh, pack voltage, and safe charge amps.',
+      features: []
+    },
+    notes: {
+      name: 'Quick Scratchpad',
+      pkg: 'com.appforge.scratchpad',
+      prompt: 'Build a clean offline scratchpad app with pinned notes, instant search, copy-all button, and dark high-contrast text.',
+      features: []
+    }
+  };
+
+  function safeLoad(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function safeSave(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // ignore quota / sandbox restrictions
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function slugify(name) {
+    return (name || 'my-app')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '')
+      .slice(0, 24) || 'myapp';
+  }
+
+  function buildDemoHtml(name, promptText, features) {
+    const lower = (promptText || '').toLowerCase();
+    const featBadges = (features || [])
+      .map(id => NATIVE_FEATURES.find(f => f.id === id)?.label || id)
+      .map(lbl => `<span style="font-size:11px;padding:3px 8px;border-radius:999px;background:#1e293b;color:#7dd3fc;border:1px solid #334155;">${escapeHtml(lbl)}</span>`)
+      .join(' ');
+
+    if (lower.includes('score') || lower.includes('farkle') || lower.includes('10,000')) {
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${escapeHtml(name)}</title>
+<style>
+  body{margin:0;padding:16px;font-family:-apple-system,sans-serif;background:#0f172a;color:#f8fafc;}
+  h2{margin:0 0 4px;font-size:19px} .sub{font-size:12px;color:#94a3b8;margin-bottom:14px}
+  .players{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:12px;text-align:center;cursor:pointer}
+  .card.active{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.25)}
+  .score{font-size:32px;font-weight:800;margin:4px 0}
+  .bank{background:#020617;border:1px solid #334155;border-radius:12px;padding:10px;text-align:center;margin-bottom:12px}
+  .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  button{padding:11px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+  button.sec{background:#334155} button.ok{background:#16a34a}
+</style>
+</head>
+<body>
+  <h2>${escapeHtml(name)}</h2>
+  <div class="sub">Tap a player card to switch turns. ${featBadges}</div>
+  <div class="players">
+    <div class="card active" id="p0" onclick="sel(0)"><div>Player 1</div><div class="score" id="s0">0</div></div>
+    <div class="card" id="p1" onclick="sel(1)"><div>Player 2</div><div class="score" id="s1">0</div></div>
+  </div>
+  <div class="bank">Current Turn: <strong id="bank">0</strong></div>
+  <div class="btns">
+    <button onclick="add(50)">+50</button>
+    <button onclick="add(100)">+100</button>
+    <button onclick="add(500)">+500</button>
+    <button onclick="add(1000)">+1000</button>
+    <button class="sec" onclick="undo()">Undo</button>
+    <button class="ok" onclick="bankIt()">Bank</button>
+  </div>
+  <button class="sec" style="width:100%" onclick="resetAll()">Reset Game</button>
+  <script>
+    let active=0,scores=[0,0],bank=0,hist=[];
+    function render(){document.getElementById('s0').textContent=scores[0];document.getElementById('s1').textContent=scores[1];document.getElementById('bank').textContent=bank;document.getElementById('p0').className='card'+(active===0?' active':'');document.getElementById('p1').className='card'+(active===1?' active':'');}
+    function sel(i){active=i;bank=0;render();}
+    function add(v){hist.push(v);bank+=v;render();}
+    function undo(){if(hist.length)bank=Math.max(0,bank-hist.pop());render();}
+    function bankIt(){scores[active]+=bank;bank=0;hist=[];active=1-active;render();}
+    function resetAll(){scores=[0,0];bank=0;hist=[];active=0;render();}
+  <\/script>
+</body></html>`;
+    }
+
+    if (lower.includes('battery') || lower.includes('18650') || lower.includes('pack') || lower.includes('calc')) {
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${escapeHtml(name)}</title>
+<style>
+  body{margin:0;padding:16px;font-family:-apple-system,sans-serif;background:#0f172a;color:#f8fafc;}
+  h2{margin:0 0 6px} .sub{font-size:12px;color:#94a3b8;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  label{display:block;font-size:11px;color:#94a3b8;margin-bottom:4px}
+  input{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .box{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px}
+  .val{font-size:22px;font-weight:800;color:#38bdf8;margin-top:4px}
+</style>
+</head>
+<body>
+  <h2>${escapeHtml(name)}</h2>
+  <div class="sub">Interactive pack estimator ${featBadges}</div>
+  <div class="grid">
+    <div><label>Series (S)</label><input id="s" type="number" value="10" min="1" oninput="calc()"></div>
+    <div><label>Parallel (P)</label><input id="p" type="number" value="3" min="1" oninput="calc()"></div>
+    <div><label>Cell mAh</label><input id="mah" type="number" value="2500" min="100" oninput="calc()"></div>
+    <div><label>Nominal V / Cell</label><input id="v" type="number" step="0.1" value="3.6" min="1" oninput="calc()"></div>
+  </div>
+  <div class="stats">
+    <div class="box"><div style="font-size:11px;color:#94a3b8">Pack Voltage</div><div class="val" id="pv">—</div></div>
+    <div class="box"><div style="font-size:11px;color:#94a3b8">Total Capacity</div><div class="val" id="ah">—</div></div>
+    <div class="box"><div style="font-size:11px;color:#94a3b8">Total Energy</div><div class="val" id="wh">—</div></div>
+    <div class="box"><div style="font-size:11px;color:#94a3b8">Full Charge (4.2V/cell)</div><div class="val" id="fv">—</div></div>
+  </div>
+  <script>
+    function calc(){
+      const s=+document.getElementById('s').value||0,p=+document.getElementById('p').value||0,mah=+document.getElementById('mah').value||0,v=+document.getElementById('v').value||0;
+      const pv=s*v, ah=(p*mah)/1000, wh=pv*ah, fv=s*4.2;
+      document.getElementById('pv').textContent=pv.toFixed(1)+' V';
+      document.getElementById('ah').textContent=ah.toFixed(2)+' Ah';
+      document.getElementById('wh').textContent=wh.toFixed(1)+' Wh';
+      document.getElementById('fv').textContent=fv.toFixed(1)+' V';
+    } calc();
+  <\/script>
+</body></html>`;
+    }
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>${escapeHtml(name)}</title>
+<style>
+  body{margin:0;padding:18px;font-family:-apple-system,sans-serif;background:#0f172a;color:#f8fafc;}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px;margin-bottom:12px}
+  h2{margin:0 0 6px;font-size:20px} p{color:#cbd5e1;font-size:13px;line-height:1.45;margin:0}
+  input,button{font-family:inherit;font-size:14px;border-radius:10px}
+  .row{display:flex;gap:8px;margin-top:12px}
+  input{flex:1;padding:10px;border:1px solid #334155;background:#020617;color:#fff}
+  button{padding:10px 14px;border:none;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer}
+  ul{list-style:none;padding:0;margin:12px 0 0}
+  li{display:flex;justify-content:space-between;align-items:center;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 11px;margin-bottom:7px;font-size:13px}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>${escapeHtml(name)}</h2>
+    <p>${escapeHtml(promptText || 'Generated interactive prototype.')}</p>
+    <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">${featBadges || '<span style="font-size:11px;color:#64748b">No extra permissions</span>'}</div>
+  </div>
+  <div class="card">
+    <strong style="font-size:13px">Interactive Item / Task Board</strong>
+    <div class="row">
+      <input id="inp" placeholder="Add an entry..." />
+      <button onclick="addItem()">Add</button>
+    </div>
+    <ul id="list"></ul>
+  </div>
+  <script>
+    const items=['Initial layout scaffolded','Ready for live API generation'];
+    function draw(){
+      document.getElementById('list').innerHTML=items.map((t,i)=>'<li><span>'+t.replace(/</g,'&lt;')+'</span><button style="padding:4px 8px;background:#334155;font-size:11px" onclick="rm('+i+')">✕</button></li>').join('');
+    }
+    function addItem(){const el=document.getElementById('inp');if(!el.value.trim())return;items.unshift(el.value.trim());el.value='';draw();}
+    function rm(i){items.splice(i,1);draw();}
+    draw();
+  <\/script>
+</body></html>`;
+  }
+
+  function generateManifestXml(pkg, features) {
+    const perms = new Set(['android.permission.INTERNET']);
+    (features || []).forEach(id => {
+      const f = NATIVE_FEATURES.find(x => x.id === id);
+      if (f) perms.add(f.perm);
+    });
+    if ((features||[]).includes('foreground') && (features||[]).includes('mic')) perms.add('android.permission.FOREGROUND_SERVICE_MICROPHONE');
+    const permLines = [...perms].map(p => `    <uses-permission android:name="${p}" />`).join('\n');
+    return `<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="${pkg}">\n${permLines}\n</manifest>`;
+  }
+
+
+  function validPackageId(pkg){return /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(pkg);}
+  function projectBranch(name){return 'app/'+slugify(name);}
+  function generateCapacitorConfig(name,pkg){
+    return JSON.stringify({appId:pkg,appName:name,webDir:'www',server:{androidScheme:'https'}},null,2);
+  }
+  function generateWorkflowYaml(slug){
+    const safeSlug = ((slug || 'appforge').replace(/[^a-z0-9-]/g, '') || 'appforge');
+    return [
+      'name: Build APK',
+      'permissions:',
+      '  contents: write',
+      'on:',
+      '  push:',
+      '    branches: ["app/**", "main"]',
+      '  workflow_dispatch:',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - uses: actions/checkout@v4',
+      '      - uses: actions/setup-node@v4',
+      '        with:',
+      '          node-version: 20',
+      '      - uses: actions/setup-java@v4',
+      '        with:',
+      '          distribution: temurin',
+      '          java-version: 21',
+      '      - name: Install Capacitor',
+      '        run: |',
+      '          test -f package.json || npm init -y',
+      '          npm i @capacitor/core @capacitor/cli @capacitor/android',
+      '      - name: Add Android & sync',
+      '        run: |',
+      '          test -d android || npx cap add android',
+      '          npx cap sync android',
+      '      - name: Apply manifest permissions',
+      '        run: |',
+      '          python3 - << "PYEOF"',
+      '          import re, pathlib',
+      '          src = pathlib.Path("AndroidManifest.xml").read_text() if pathlib.Path("AndroidManifest.xml").exists() else ""',
+      '          perms = sorted(set(re.findall(r"android\\.permission\\.[A-Z_]+", src)))',
+      '          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")',
+      '          t = p.read_text()',
+      '          for perm in perms:',
+      '              if perm not in t:',
+      '                  t = t.replace("</manifest>", f"    <uses-permission android:name=\\"{perm}\\" />\\n</manifest>")',
+      '          p.write_text(t)',
+      '          PYEOF',
+      '      - name: Build debug APK',
+      '        run: cd android && ./gradlew assembleDebug',
+      '      - name: Publish direct APK release',
+      '        env:',
+      '          GH_TOKEN: ${{ github.token }}',
+      '        run: |',
+      `          TAG="${safeSlug}-b\${{ github.run_number }}"`,
+      `          APK_OUT="${safeSlug}-b\${{ github.run_number }}.apk"`,
+      '          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_OUT"',
+      '          gh release create "$TAG" "$APK_OUT" --target "${{ github.sha }}" --title "$TAG" --notes "Built automatically by App Forge (branch: ${{ github.ref_name }})" || gh release upload "$TAG" "$APK_OUT" --clobber'
+    ].join('\n') + '\n';
+  }
+  function buildFiles(name,pkg,feats,html){
+    return [
+      {path:'www/index.html',content:html},
+      {path:'AndroidManifest.xml',content:generateManifestXml(pkg,feats)},
+      {path:'capacitor.config.json',content:generateCapacitorConfig(name,pkg)},
+      {path:'.github/workflows/build-apk.yml',content:generateWorkflowYaml(slugify(name))},
+      {path:'app-forge.json',content:JSON.stringify({name,packageId:pkg,features:feats,branch:projectBranch(name)},null,2)}
+    ];
+  }
+
+  // Initial state
+  const state = {
+    settings: safeLoad(STORAGE_KEYS.settings, {
+      aiProvider: 'gemini',
+      aiModel: 'gemini-2.5-flash',
+      aiApiKey: '',
+      ghOwner: '',
+      ghRepo: 'capacitor-template',
+      ghToken: '',
+      ghBranch: 'main'
+    }),
+    projects: safeLoad(STORAGE_KEYS.projects, null),
+    builds: safeLoad(STORAGE_KEYS.builds, null),
+    logs: safeLoad(STORAGE_KEYS.logs, []),
+    currentHtml: '',
+    createFeatures: new Set(['vibrate']),
+    editFeatures: new Set(),
+    buildFilter: 'all'
+  };
+
+  if (!state.projects || !state.projects.length) {
+    const sampleHtml = buildDemoHtml('Pocket Scoreboard', STARTER_IDEAS.score.prompt, STARTER_IDEAS.score.features);
+    state.projects = [
+      {
+        id: 'proj-score',
+        name: 'Pocket Scoreboard',
+        packageId: 'com.appforge.scoreboard',
+        repo: 'pocket-scoreboard',
+        features: ['vibrate', 'wakelock'],
+        html: sampleHtml,
+        updatedAt: '2026-12-31 18:10'
+      },
+      {
+        id: 'proj-battery',
+        name: 'Battery Cell Calc',
+        packageId: 'com.appforge.cellcalc',
+        repo: 'battery-cell-calc',
+        features: [],
+        html: buildDemoHtml('Battery Cell Calc', STARTER_IDEAS.battery.prompt, []),
+        updatedAt: '2026-12-31 16:40'
+      }
+    ];
+    safeSave(STORAGE_KEYS.projects, state.projects);
+  }
+
+  if (!state.builds || !state.builds.length) {
+    state.builds = [
+      {
+        id: 'bld-102',
+        projectId: 'proj-score',
+        projectName: 'Pocket Scoreboard',
+        version: 'v1.2',
+        status: 'ready',
+        note: 'Added turn bank & undo button',
+        createdAt: '2026-12-31 18:12',
+        filesChanged: ['www/index.html', 'AndroidManifest.xml'],
+        apkUrl: '',
+        htmlSnapshot: state.projects[0].html
+      },
+      {
+        id: 'bld-101',
+        projectId: 'proj-battery',
+        projectName: 'Battery Cell Calc',
+        version: 'v1.0',
+        status: 'failed',
+        note: 'Initial Gradle build test',
+        errorLog: 'Execution failed for task :app:processDebugManifest\n> Missing package attribute in capacitor.config.json',
+        createdAt: '2026-12-31 16:42',
+        filesChanged: ['www/index.html'],
+        apkUrl: '',
+        htmlSnapshot: state.projects[1].html
+      }
+    ];
+    safeSave(STORAGE_KEYS.builds, state.builds);
+  }
+
+  state.currentHtml = state.projects[0].html;
+
+  // Toast helper
+  function toast(msg, type = 'info') {
+    const c = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = 'toast ' + (type === 'ok' ? 'ok' : type === 'err' ? 'err' : '');
+    el.textContent = msg;
+    c.appendChild(el);
+    setTimeout(() => { el.remove(); }, 3200);
+  }
+
+  function addLog(msg, level = 'info') {
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    state.logs.unshift({ time, msg, level });
+    if (state.logs.length > 40) state.logs.pop();
+    safeSave(STORAGE_KEYS.logs, state.logs);
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const box = document.getElementById('patchLog');
+    if (!state.logs.length) {
+      box.innerHTML = '<div>No patch activity yet. Select a build and tap <strong>Patch &amp; Rebuild APK</strong>.</div>';
+      return;
+    }
+    box.innerHTML = state.logs
+      .map(l => `<div class="${l.level}">[${escapeHtml(l.time)}] ${escapeHtml(l.msg)}</div>`)
+      .join('');
+  }
+
+  function updateConnectionStatus() {
+    const hasAi = Boolean(state.settings.aiApiKey.trim());
+    const hasGh = Boolean(state.settings.ghToken.trim() && state.settings.ghOwner.trim() && state.settings.ghRepo.trim());
+    const dot = document.getElementById('connDot');
+    const label = document.getElementById('connLabel');
+
+    if (hasAi && hasGh) {
+      dot.classList.add('online');
+      label.textContent = 'AI + GitHub Live';
+    } else if (hasAi) {
+      dot.classList.add('online');
+      label.textContent = 'AI Live';
+    } else if (hasGh) {
+      dot.classList.add('online');
+      label.textContent = 'GitHub Live';
+    } else {
+      dot.classList.remove('online');
+      label.textContent = 'Demo Mode';
+    }
+  }
+
+  function renderFeatureChips(containerId, activeSet, onChange) {
+    const wrap = document.getElementById(containerId);
+    wrap.innerHTML = '';
+    NATIVE_FEATURES.forEach(f => {
+      const label = document.createElement('label');
+      const isOn = activeSet.has(f.id);
+      label.className = 'chip-toggle' + (isOn ? ' on' : '');
+      label.innerHTML = `<input type="checkbox" ${isOn ? 'checked' : ''} /><span class="dot"></span><span>${escapeHtml(f.label)}</span>`;
+      label.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (activeSet.has(f.id)) activeSet.delete(f.id);
+        else activeSet.add(f.id);
+        label.classList.toggle('on', activeSet.has(f.id));
+        if (onChange) onChange();
+      });
+      wrap.appendChild(label);
+    });
+  }
+
+  function renderPreview(html, title) {
+    state.currentHtml = html;
+    document.getElementById('previewFrame').srcdoc = html;
+    document.getElementById('codeView').textContent = html;
+    if (title) document.getElementById('previewTitle').textContent = `Live Preview — ${title}`;
+  }
+
+  function renderEditSelect() {
+    const sel = document.getElementById('editProjectSelect');
+    const prev = sel.value;
+    sel.innerHTML = state.projects
+      .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.packageId)})</option>`)
+      .join('');
+    if (prev && state.projects.some(p => p.id === prev)) sel.value = prev;
+    syncEditFeatures();
+  }
+
+  function syncEditFeatures() {
+    const id = document.getElementById('editProjectSelect').value;
+    const proj = state.projects.find(p => p.id === id);
+    state.editFeatures = new Set(proj ? proj.features : []);
+    renderFeatureChips('editFeatures', state.editFeatures);
+  }
+
+  function renderBuilds() {
+    document.getElementById('buildsBadge').textContent = String(state.builds.length);
+    const list = document.getElementById('buildList');
+    const filtered = state.builds.filter(b => state.buildFilter === 'all' || b.status === state.buildFilter);
+
+    if (!filtered.length) {
+      list.innerHTML = `<div class="empty-state">No builds match this filter yet.</div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(b => {
+      const badgeClass =
+        b.status === 'ready' ? 'state-ready' :
+        b.status === 'building' ? 'state-building' :
+        b.status === 'failed' ? 'state-failed' : 'state-queued';
+
+      const filesStr = (b.filesChanged || []).join(', ');
+      const errBlock = b.errorLog
+        ? `<div class="error-snippet">${escapeHtml(b.errorLog)}</div>`
+        : '';
+
+      return `
+        <div class="build-item" data-id="${escapeHtml(b.id)}">
+          <div class="build-top">
+            <div>
+              <div class="build-name">
+                <span>${escapeHtml(b.projectName)}</span>
+                <span style="font-size:12px;color:var(--text-dim);font-weight:600;">${escapeHtml(b.version)}</span>
+              </div>
+              <div class="build-meta">${escapeHtml(b.note)} · ${escapeHtml(b.createdAt)} · Files: ${escapeHtml(filesStr || 'www/index.html')}</div>
+            </div>
+            <span class="state-badge ${badgeClass}">${escapeHtml(b.status)}</span>
+          </div>
+          ${errBlock}
+          <div class="build-actions">
+            ${b.status === 'ready'
+              ? `<button class="btn btn-apk btn-sm" data-act="download" data-id="${escapeHtml(b.id)}">Download APK</button>`
+              : ''}
+            ${b.status === 'failed'
+              ? `<button class="btn btn-primary btn-sm" data-act="autofix" data-id="${escapeHtml(b.id)}">Auto-Fix &amp; Rebuild</button>`
+              : ''}
+            <button class="btn btn-sm" data-act="revert" data-id="${escapeHtml(b.id)}">Revert to Build</button>
+            <button class="btn btn-sm" data-act="edit" data-id="${escapeHtml(b.id)}">Edit Features</button>
+            ${b.runUrl ? `<button class="btn btn-sm" data-act="logs" data-id="${escapeHtml(b.id)}">View Log</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Real AI API Call (Gemini or OpenRouter)
+  async function callAiForHtml({ systemPrompt, userPrompt }) {
+    const key = state.settings.aiApiKey.trim();
+    const provider = state.settings.aiProvider;
+    const model = (state.settings.aiModel || '').trim() || (provider === 'gemini' ? 'gemini-2.5-flash' : 'google/gemini-2.5-flash');
+
+    if (provider === 'gemini') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig: { temperature: 0.45 }
+        })
+      });
+      if (!res.ok) {
+        let detail = '';
+        try {
+          const errJson = await res.json();
+          detail = errJson?.error?.message || '';
+        } catch {}
+        throw new Error(`Gemini HTTP ${res.status}${detail ? ': ' + detail : ''}`);
+      }
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!text) throw new Error('Gemini returned an empty response (check model ID or key restrictions).');
+      return text;
+    } else {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      });
+      if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content || '';
+    }
+  }
+
+  function extractHtmlBlock(raw) {
+    const fenced = raw.match(/```(?:html)?\s*([\s\S]*?)```/i);
+    if (fenced) return fenced[1].trim();
+    const start = raw.search(/<!doctype html|<html/i);
+    if (start >= 0) return raw.slice(start).trim();
+    return raw.trim();
+  }
+
+  // Real GitHub REST commit for multi-file atomic push
+  async function commitFilesToGitHub(files, message, branchOverride) {
+    const { ghOwner, ghRepo, ghToken, ghBranch } = state.settings;
+    if (!ghOwner || !ghRepo || !ghToken) return { mocked: true };
+    const branch = branchOverride || ghBranch || 'main';
+    const headers = {
+      'Authorization': `Bearer ${ghToken}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+    const base = `https://api.github.com/repos/${encodeURIComponent(ghOwner)}/${encodeURIComponent(ghRepo)}`;
+
+    let refRes = await fetch(`${base}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, { headers });
+    if (refRes.status === 404 && branch !== (ghBranch || 'main')) {
+      const mainRes = await fetch(`${base}/git/ref/heads/${encodeURIComponent(ghBranch || 'main')}`, { headers });
+      if (!mainRes.ok) throw new Error(`GitHub base branch lookup failed (${mainRes.status})`);
+      const mainData = await mainRes.json();
+      const createRes = await fetch(`${base}/git/refs`, { method:'POST', headers,
+        body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: mainData.object.sha }) });
+      if (!createRes.ok) throw new Error(`GitHub branch create failed (${createRes.status})`);
+      refRes = await fetch(`${base}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, { headers });
+    }
+    if (!refRes.ok) throw new Error(`GitHub ref lookup failed (${refRes.status})`);
+    const refData = await refRes.json();
+    const latestCommitSha = refData.object.sha;
+
+    const commitRes = await fetch(`${base}/git/commits/${latestCommitSha}`, { headers });
+    if (!commitRes.ok) throw new Error(`GitHub commit lookup failed (${commitRes.status})`);
+    const commitData = await commitRes.json();
+    const baseTreeSha = commitData.tree.sha;
+
+    const treeItems = files.map(f => ({
+      path: f.path,
+      mode: '100644',
+      type: 'blob',
+      content: f.content
+    }));
+
+    const treeRes = await fetch(`${base}/git/trees`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ base_tree: baseTreeSha, tree: treeItems })
+    });
+    if (!treeRes.ok) throw new Error(`GitHub tree create failed (${treeRes.status})`);
+    const treeData = await treeRes.json();
+
+    const newCommitRes = await fetch(`${base}/git/commits`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        message,
+        tree: treeData.sha,
+        parents: [latestCommitSha]
+      })
+    });
+    if (!newCommitRes.ok) throw new Error(`GitHub commit failed (${newCommitRes.status})`);
+    const newCommitData = await newCommitRes.json();
+
+    const updRes = await fetch(`${base}/git/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ sha: newCommitData.sha })
+    });
+    if (!updRes.ok) throw new Error(`GitHub branch update failed (${updRes.status})`);
+
+    return {
+      mocked: false,
+      sha: newCommitData.sha,
+      actionsUrl: `https://github.com/${ghOwner}/${ghRepo}/actions`, branch
+    };
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => {
+      p.classList.toggle('active', p.id === `panel-${tabName}`);
+    });
+  }
+
+  // Event bindings
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.starter-pill[data-starter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s = STARTER_IDEAS[btn.dataset.starter];
+      if (!s) return;
+      document.getElementById('newAppName').value = s.name;
+      document.getElementById('newPackageId').value = s.pkg;
+      document.getElementById('ideaPrompt').value = s.prompt;
+      state.createFeatures = new Set(s.features);
+      renderFeatureChips('createFeatures', state.createFeatures);
+    });
+  });
+
+  document.getElementById('viewPreviewBtn').addEventListener('click', () => {
+    document.getElementById('viewPreviewBtn').classList.add('active');
+    document.getElementById('viewCodeBtn').classList.remove('active');
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('codeView').style.display = 'none';
+  });
+
+  document.getElementById('viewCodeBtn').addEventListener('click', () => {
+    document.getElementById('viewCodeBtn').classList.add('active');
+    document.getElementById('viewPreviewBtn').classList.remove('active');
+    document.getElementById('previewWrap').style.display = 'none';
+    document.getElementById('codeView').style.display = 'block';
+  });
+
+  document.getElementById('copyHtmlBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(state.currentHtml);
+      toast('HTML copied to clipboard', 'ok');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = state.currentHtml;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('HTML copied to clipboard', 'ok');
+    }
+  });
+
+  document.getElementById('downloadHtmlBtn').addEventListener('click', () => {
+    const name = slugify(document.getElementById('newAppName').value || 'app-forge-build');
+    const blob = new Blob([state.currentHtml], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(`Exported ${name}.html`, 'ok');
+  });
+
+  // Generate button
+  document.getElementById('generateBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('generateBtn');
+    const name = document.getElementById('newAppName').value.trim() || 'Untitled App';
+    const pkg = document.getElementById('newPackageId').value.trim() || `com.appforge.${slugify(name)}`;
+    const promptText = document.getElementById('ideaPrompt').value.trim();
+    const feats = [...state.createFeatures];
+
+    if (!promptText) {
+      toast('Type an app idea first', 'err');
+      return;
+    }
+
+    document.getElementById('newPackageId').value = pkg;
+    btn.disabled = true;
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<span class="spinner"></span><span>Generating...</span>`;
+
+    const statusEl = document.getElementById('genStatus');
+    const setGenStatus = (msg, kind) => {
+      statusEl.style.display = 'block';
+      statusEl.style.borderColor = kind === 'err' ? 'rgba(239,68,68,.5)' : kind === 'ok' ? 'rgba(34,197,94,.45)' : 'rgba(245,158,11,.45)';
+      statusEl.style.color = kind === 'err' ? '#fecaca' : kind === 'ok' ? '#bbf7d0' : '#fde68a';
+      statusEl.textContent = msg;
+    };
+
+    try {
+      let html = '';
+      const hasKey = Boolean(state.settings.aiApiKey.trim());
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (hasKey) {
+        setGenStatus(`Calling ${state.settings.aiProvider} (${state.settings.aiModel || 'gemini-2.5-flash'})...`, 'warn');
+        const raw = await callAiForHtml({
+          systemPrompt: 'You output ONLY one complete, self-contained HTML5 document (inline CSS and inline JS, no external CDNs, mobile-first dark UI). Return raw HTML only.',
+          userPrompt: `App name: ${name}\nRequested Android features: ${feats.join(', ') || 'none'}\nIdea: ${promptText}`
+        });
+        html = extractHtmlBlock(raw);
+        setGenStatus(`Generated "${name}" via live ${state.settings.aiProvider} at ${stamp}.`, 'ok');
+      } else {
+        await new Promise(r => setTimeout(r, 350));
+        html = buildDemoHtml(name, promptText, feats);
+        setGenStatus(`Demo Mode (${stamp}): preview updated locally. Add your API key in Settings (top-right gear) for custom AI generation.`, 'warn');
+      }
+      renderPreview(html, name);
+      addLog(`Generated preview for "${name}" (${hasKey ? 'live AI' : 'demo'}, ${feats.length} native toggles).`, 'ok');
+      toast(hasKey ? 'Generated via live AI' : 'Demo preview updated — add API key for live AI', 'ok');
+    } catch (err) {
+      setGenStatus(`Generation error: ${err.message}`, 'err');
+      toast(`AI Error: ${err.message}`, 'err');
+      addLog(`Generation failed: ${err.message}`, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  });
+
+  // Build APK from Create
+  document.getElementById('queueBuildFromCreateBtn').addEventListener('click', async () => {
+    const name = document.getElementById('newAppName').value.trim() || 'Untitled App';
+    const pkg = document.getElementById('newPackageId').value.trim() || `com.appforge.${slugify(name)}`;
+    const feats = [...state.createFeatures];
+    const now = new Date().toLocaleString([], { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+    if (!validPackageId(pkg)) {
+      toast('Package ID must look like com.example.myapp (lowercase)', 'err');
+      return;
+    }
+
+    const projId = 'proj-' + Date.now();
+    const project = {
+      id: projId,
+      name,
+      packageId: pkg,
+      repo: slugify(name),
+      features: feats,
+      html: state.currentHtml,
+      updatedAt: now
+    };
+    state.projects.unshift(project);
+    safeSave(STORAGE_KEYS.projects, state.projects);
+    renderEditSelect();
+    const files = buildFiles(name, pkg, feats, state.currentHtml);
+
+    let status = 'building';
+    let apkUrl = '';
+    try {
+      const res = await commitFilesToGitHub(files, `Build ${name} v1.0 via App Forge`, projectBranch(name));
+      if (res.mocked) {
+        addLog(`Demo queue: "${name}" staged (www/index.html + AndroidManifest.xml). Add GitHub PAT in Settings to trigger real APK builds.`, 'warn');
+      } else {
+        apkUrl = res.actionsUrl;
+        addLog(`Committed "${name}" (${res.sha.slice(0, 7)}) to GitHub. Actions APK build triggered.`, 'ok');
+      }
+    } catch (err) {
+      status = 'failed';
+      addLog(`GitHub push failed: ${err.message}`, 'err');
+      toast(`Push failed: ${err.message}`, 'err');
+    }
+
+    const buildObj = {
+      id: 'bld-' + Date.now(),
+      projectId: projId,
+      projectName: name,
+      version: 'v1.0',
+      status,
+      note: 'Initial build from Create tab',
+      createdAt: now,
+      filesChanged: files.map(f => f.path),
+      apkUrl,
+      htmlSnapshot: state.currentHtml
+    };
+    state.builds.unshift(buildObj);
+    safeSave(STORAGE_KEYS.builds, state.builds);
+    renderBuilds();
+    switchTab('builds');
+    toast(`Queued ${name} build`, 'ok');
+
+    if (status === 'building' && !apkUrl) {
+      setTimeout(() => {
+        buildObj.status = 'ready';
+        safeSave(STORAGE_KEYS.builds, state.builds);
+        renderBuilds();
+        toast(`${name} demo build ready`, 'ok');
+      }, 2200);
+    }
+  });
+
+  // Edit tab
+  document.getElementById('editProjectSelect').addEventListener('change', syncEditFeatures);
+
+  document.getElementById('openProjectPreviewBtn').addEventListener('click', () => {
+    const id = document.getElementById('editProjectSelect').value;
+    const proj = state.projects.find(p => p.id === id);
+    if (!proj) return;
+    document.getElementById('newAppName').value = proj.name;
+    document.getElementById('newPackageId').value = proj.packageId;
+    state.createFeatures = new Set(proj.features);
+    renderFeatureChips('createFeatures', state.createFeatures);
+    renderPreview(proj.html, proj.name);
+    switchTab('create');
+  });
+
+  document.getElementById('patchBuildBtn').addEventListener('click', async () => {
+    const id = document.getElementById('editProjectSelect').value;
+    const proj = state.projects.find(p => p.id === id);
+    const req = document.getElementById('patchPrompt').value.trim();
+    const autoFix = document.getElementById('autoFixToggle').checked;
+    if (!proj) { toast('Pick a project first', 'err'); return; }
+    if (!req) { toast('Describe the feature or fix', 'err'); return; }
+    if (!validPackageId(proj.packageId)) { toast('Stored package ID is invalid: ' + proj.packageId, 'err'); return; }
+
+    const btn = document.getElementById('patchBuildBtn');
+    btn.disabled = true;
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<span class="spinner"></span><span>Patching...</span>`;
+
+    try {
+      const nextFeats = [...state.editFeatures];
+      let patchedHtml = proj.html;
+
+      if (state.settings.aiApiKey.trim()) {
+        addLog(`Sending ${proj.name} + requested patch to AI...`, 'info');
+        const raw = await callAiForHtml({
+          systemPrompt: 'Update the provided single-file HTML app with ONLY the requested changes. Preserve all existing buttons, layout, and working logic unless asked to change them. Output raw HTML only.',
+          userPrompt: `Current HTML:\n${proj.html}\n\nRequested update:\n${req}\n\nAndroid features: ${nextFeats.join(', ')}`
+        });
+        patchedHtml = extractHtmlBlock(raw);
+      } else {
+        await new Promise(r => setTimeout(r, 450));
+        const stamp = `<!-- Patched: ${req.slice(0, 80).replace(/--/g, '-')} -->`;
+        patchedHtml = proj.html.replace('</body>', `${stamp}\n</body>`);
+      }
+
+      const files = buildFiles(proj.name, proj.packageId, nextFeats, patchedHtml);
+
+      const pushRes = await commitFilesToGitHub(files, `Patch ${proj.name}: ${req.slice(0, 50)}`, projectBranch(proj.name));
+      proj.features = nextFeats;
+      proj.html = patchedHtml;
+      const now = new Date().toLocaleString([], { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      proj.updatedAt = now;
+      safeSave(STORAGE_KEYS.projects, state.projects);
+
+      const priorCount = state.builds.filter(b => b.projectId === proj.id).length;
+      const version = `v1.${priorCount}`;
+      const newBuild = {
+        id: 'bld-' + Date.now(),
+        projectId: proj.id,
+        projectName: proj.name,
+        version,
+        status: 'building',
+        note: req.slice(0, 72) + (autoFix ? ' [auto-fix on]' : ''),
+        createdAt: now,
+        filesChanged: files.map(f => f.path),
+        apkUrl: pushRes.mocked ? '' : pushRes.actionsUrl,
+        htmlSnapshot: patchedHtml
+      };
+      state.builds.unshift(newBuild);
+      safeSave(STORAGE_KEYS.builds, state.builds);
+      renderBuilds();
+
+      if (pushRes.mocked) {
+        addLog(`Patched "${proj.name}" locally (${version}). Files staged: www/index.html, AndroidManifest.xml.`, 'ok');
+        setTimeout(() => {
+          newBuild.status = 'ready';
+          safeSave(STORAGE_KEYS.builds, state.builds);
+          renderBuilds();
+          addLog(`${proj.name} ${version} ready for download (demo).`, 'ok');
+        }, 1800);
+      } else {
+        addLog(`Atomic commit ${pushRes.sha.slice(0, 7)} pushed for ${proj.name} ${version}. GitHub Actions running.`, 'ok');
+      }
+
+      document.getElementById('patchPrompt').value = '';
+      renderPreview(patchedHtml, proj.name);
+      toast(`Patched ${proj.name} (${version})`, 'ok');
+    } catch (err) {
+      addLog(`Patch failed: ${err.message}`, 'err');
+      toast(`Patch failed: ${err.message}`, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  });
+
+  document.getElementById('clearLogBtn').addEventListener('click', () => {
+    state.logs = [];
+    safeSave(STORAGE_KEYS.logs, state.logs);
+    renderLogs();
+  });
+
+  // Builds tab actions
+  document.getElementById('buildFilters').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-filter]');
+    if (!btn) return;
+    state.buildFilter = btn.dataset.filter;
+    document.querySelectorAll('#buildFilters button').forEach(b => {
+      b.style.borderColor = b === btn ? 'var(--accent)' : 'var(--border)';
+      b.style.color = b === btn ? '#fff' : 'var(--text-dim)';
+    });
+    renderBuilds();
+  });
+
+  document.getElementById('refreshBuildsBtn').addEventListener('click', async () => {
+    const { ghOwner, ghRepo, ghToken } = state.settings;
+    if (!ghOwner || !ghRepo || !ghToken) { toast('Demo mode: connect GitHub to poll real build status', 'warn'); return; }
+    const headers = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json' };
+    const repoBase = `https://api.github.com/repos/${encodeURIComponent(ghOwner)}/${encodeURIComponent(ghRepo)}`;
+    let updated = 0;
+    for (const b of state.builds.filter(x => x.status === 'building' || (x.status === 'ready' && !x.assetApiUrl))) {
+      try {
+        const slug = slugify(b.projectName);
+        const branch = projectBranch(b.projectName);
+        const r = await fetch(`${repoBase}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`, { headers });
+        if (!r.ok) continue;
+        const run = (await r.json()).workflow_runs?.[0];
+        if (!run) continue;
+        b.runUrl = run.html_url;
+        if (!b.apkUrl) b.apkUrl = run.html_url;
+        if (run.status === 'completed') {
+          b.status = run.conclusion === 'success' ? 'ready' : 'failed';
+          if (b.status === 'ready') {
+            const tag = `${slug}-b${run.run_number}`;
+            const relRes = await fetch(`${repoBase}/releases/tags/${encodeURIComponent(tag)}`, { headers });
+            if (relRes.ok) {
+              const rel = await relRes.json();
+              const apkAsset = (rel.assets || []).find(a => (a.name || '').endsWith('.apk'));
+              if (apkAsset) {
+                b.apkUrl = apkAsset.browser_download_url;
+                b.assetApiUrl = apkAsset.url;
+                b.apkFileName = apkAsset.name;
+              }
+            }
+          } else {
+            let failDetail = `GitHub Actions run #${run.run_number} failed. Open ${run.html_url}`;
+            try {
+              const jobsRes = await fetch(`${repoBase}/actions/runs/${run.id}/jobs`, { headers });
+              if (jobsRes.ok) {
+                const jobs = (await jobsRes.json()).jobs || [];
+                const failedJob = jobs.find(j => j.conclusion === 'failure');
+                const failedStep = failedJob && (failedJob.steps || []).find(st => st.conclusion === 'failure');
+                if (failedStep) {
+                  failDetail = `Run #${run.run_number} failed in "${failedJob.name}" → step "${failedStep.name}".\n${run.html_url}`;
+                }
+              }
+            } catch {}
+            b.errorLog = failDetail;
+          }
+          updated++;
+        }
+      } catch {}
+    }
+    safeSave(STORAGE_KEYS.builds, state.builds); renderBuilds();
+    toast(updated ? `Updated ${updated} build(s) from GitHub` : 'No finished runs yet', 'ok');
+  });
+
+  document.getElementById('buildList').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const b = state.builds.find(x => x.id === btn.dataset.id);
+    if (!b) return;
+
+    if (act === 'download') {
+      if (b.assetApiUrl && state.settings.ghToken.trim()) {
+        toast('Downloading APK...', 'info');
+        (async () => {
+          try {
+            const res = await fetch(b.assetApiUrl, {
+              headers: {
+                'Authorization': `Bearer ${state.settings.ghToken.trim()}`,
+                'Accept': 'application/octet-stream'
+              }
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = b.apkFileName || `${slugify(b.projectName)}-${b.version}.apk`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toast('APK download started', 'ok');
+          } catch (err) {
+            if (b.apkUrl) window.open(b.apkUrl, '_blank', 'noopener');
+            else toast(`APK download failed: ${err.message}`, 'err');
+          }
+        })();
+      } else if (b.apkUrl) {
+        window.open(b.apkUrl, '_blank', 'noopener');
+      } else {
+        const blob = new Blob([b.htmlSnapshot || state.currentHtml], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${slugify(b.projectName)}-${b.version}.html`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast('Demo mode: downloaded HTML snapshot. Connect GitHub PAT for real APKs.', 'ok');
+      }
+    } else if (act === 'revert') {
+      const proj = state.projects.find(p => p.id === b.projectId);
+      if (proj && b.htmlSnapshot) {
+        proj.html = b.htmlSnapshot;
+        safeSave(STORAGE_KEYS.projects, state.projects);
+        renderPreview(proj.html, proj.name);
+        addLog(`Reverted "${proj.name}" to ${b.version}.`, 'warn');
+        toast(`Reverted to ${b.version}`, 'ok');
+      }
+    } else if (act === 'edit') {
+      document.getElementById('editProjectSelect').value = b.projectId;
+      syncEditFeatures();
+      switchTab('edit');
+    } else if (act === 'logs') {
+      if (b.runUrl) window.open(b.runUrl, '_blank', 'noopener');
+    } else if (act === 'autofix') {
+      const proj = state.projects.find(p => p.id === b.projectId);
+      if (!proj || !state.settings.aiApiKey.trim() || !state.settings.ghToken.trim()) {
+        toast('Auto-fix needs both an AI key and GitHub token in Settings', 'err'); return;
+      }
+      b.status = 'building'; b.note = 'Auto-fix: asking AI about the failure...';
+      safeSave(STORAGE_KEYS.builds, state.builds); renderBuilds();
+      (async () => {
+        try {
+          const raw = await callAiForHtml({
+            systemPrompt: 'Fix the provided single-file HTML app so it builds cleanly in Capacitor Android. Output raw HTML only.',
+            userPrompt: `Build error:\n${b.errorLog || 'unknown'}\n\nAndroidManifest.xml:\n${generateManifestXml(proj.packageId, proj.features)}\n\ncapacitor.config.json:\n${generateCapacitorConfig(proj.name, proj.packageId)}\n\nCurrent HTML:\n${proj.html}`
+          });
+          const fixed = extractHtmlBlock(raw);
+          const res = await commitFilesToGitHub(buildFiles(proj.name, proj.packageId, proj.features, fixed),
+            `Auto-fix ${proj.name} ${b.version}`, projectBranch(proj.name));
+          proj.html = fixed; b.errorLog = ''; b.apkUrl = res.actionsUrl || b.apkUrl;
+          b.note = 'Auto-fix committed — tap Refresh Status for the real result';
+          addLog(`Auto-fix committed for ${proj.name}; Actions rebuilding.`, 'ok');
+        } catch (err) {
+          b.status = 'failed'; b.errorLog = `Auto-fix failed: ${err.message}`;
+          addLog(`Auto-fix failed: ${err.message}`, 'err');
+        }
+        safeSave(STORAGE_KEYS.projects, state.projects);
+        safeSave(STORAGE_KEYS.builds, state.builds); renderBuilds();
+      })();
+    }
+  });
+
+  // Settings Modal
+  function openSettings() {
+    document.getElementById('aiProvider').value = state.settings.aiProvider;
+    document.getElementById('aiModel').value = state.settings.aiModel;
+    document.getElementById('aiApiKey').value = state.settings.aiApiKey;
+    document.getElementById('ghOwner').value = state.settings.ghOwner;
+    document.getElementById('ghRepo').value = state.settings.ghRepo;
+    document.getElementById('ghToken').value = state.settings.ghToken;
+    document.getElementById('ghBranch').value = state.settings.ghBranch;
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+
+  document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+  document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+  document.getElementById('settingsModal').addEventListener('click', (e) => {
+    if (e.target.id === 'settingsModal') closeSettings();
+  });
+
+  document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+    state.settings = {
+      aiProvider: document.getElementById('aiProvider').value,
+      aiModel: document.getElementById('aiModel').value.trim() || 'gemini-2.5-flash',
+      aiApiKey: document.getElementById('aiApiKey').value.trim(),
+      ghOwner: document.getElementById('ghOwner').value.trim(),
+      ghRepo: document.getElementById('ghRepo').value.trim() || 'capacitor-template',
+      ghToken: document.getElementById('ghToken').value.trim(),
+      ghBranch: document.getElementById('ghBranch').value.trim() || 'main'
+    };
+    safeSave(STORAGE_KEYS.settings, state.settings);
+    updateConnectionStatus();
+    closeSettings();
+    toast('Settings saved locally', 'ok');
+  });
+
+  document.getElementById('clearSettingsBtn').addEventListener('click', () => {
+    state.settings = {
+      aiProvider: 'gemini',
+      aiModel: 'gemini-2.5-flash',
+      aiApiKey: '',
+      ghOwner: '',
+      ghRepo: 'capacitor-template',
+      ghToken: '',
+      ghBranch: 'main'
+    };
+    safeSave(STORAGE_KEYS.settings, state.settings);
+    updateConnectionStatus();
+    closeSettings();
+    toast('Keys cleared — switched to Demo Mode', 'ok');
+  });
+
+  // Init
+  renderFeatureChips('createFeatures', state.createFeatures);
+  renderEditSelect();
+  renderBuilds();
+  renderLogs();
+  updateConnectionStatus();
+  renderPreview(state.currentHtml, state.projects[0].name);
+})();
+</script>
+</body>
+</html>
